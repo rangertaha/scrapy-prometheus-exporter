@@ -243,6 +243,11 @@ class WebService(Site):
 
     @classmethod
     def from_crawler(cls, crawler: Crawler) -> WebService:
+        """Build the extension; Scrapy calls this for every entry in ``EXTENSIONS``.
+
+        Raises :class:`~scrapy.exceptions.NotConfigured` when
+        ``PROMETHEUS_ENABLED`` is false.
+        """
         return cls(crawler)
 
     def engine_started(self) -> None:
@@ -281,6 +286,7 @@ class WebService(Site):
         self.spr_item_dropped.labels(spider=self.name).inc()
 
     def update(self) -> None:
+        """Copy the current crawler stats into the gauges."""
         logger.debug(self.stats.get_stats())
 
         # Downloader Request Stats
