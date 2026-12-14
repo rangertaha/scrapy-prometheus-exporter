@@ -2,26 +2,38 @@
 scrapy-prometheus-exporter
 ==========================
 
-.. image:: https://img.shields.io/pypi/v/scrapy-prometheus-exporter.svg
+|ci| |coverage| |pypi| |python| |docs| |license|
+
+.. |ci| image:: https://github.com/rangertaha/scrapy-prometheus-exporter/actions/workflows/ci.yml/badge.svg
+   :target: https://github.com/rangertaha/scrapy-prometheus-exporter/actions/workflows/ci.yml
+   :alt: CI status
+
+.. |coverage| image:: https://img.shields.io/endpoint?url=https%3A%2F%2Frangertaha.github.io%2Fscrapy-prometheus-exporter%2Fcoverage.json
+   :target: https://github.com/rangertaha/scrapy-prometheus-exporter/actions/workflows/ci.yml
+   :alt: Coverage
+
+.. |pypi| image:: https://img.shields.io/pypi/v/scrapy-prometheus-exporter.svg
    :target: https://pypi.org/project/scrapy-prometheus-exporter/
    :alt: PyPI version
 
-.. image:: https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue.svg
+.. |python| image:: https://img.shields.io/pypi/pyversions/scrapy-prometheus-exporter.svg
    :target: https://pypi.org/project/scrapy-prometheus-exporter/
    :alt: Supported Python versions
 
-.. image:: https://img.shields.io/badge/license-MIT-blue.svg
+.. |docs| image:: https://img.shields.io/badge/docs-github.io-blue.svg
+   :target: https://rangertaha.github.io/scrapy-prometheus-exporter/
+   :alt: Documentation
+
+.. |license| image:: https://img.shields.io/github/license/rangertaha/scrapy-prometheus-exporter.svg
    :target: https://github.com/rangertaha/scrapy-prometheus-exporter/blob/master/LICENSE
    :alt: License: MIT
-
-.. image:: https://github.com/rangertaha/scrapy-prometheus-exporter/actions/workflows/ci.yml/badge.svg
-   :target: https://github.com/rangertaha/scrapy-prometheus-exporter/actions/workflows/ci.yml
-   :alt: CI status
 
 A Scrapy_ extension that exports crawler stats as Prometheus_ metrics. It
 runs a small web server inside your crawl process and serves the standard
 Prometheus text format at ``/metrics``, so you can scrape, alert on, and
 graph your spiders (for example with Grafana).
+
+Full documentation: https://rangertaha.github.io/scrapy-prometheus-exporter/
 
 .. _Scrapy: https://scrapy.org/
 .. _Prometheus: https://prometheus.io/
@@ -86,6 +98,10 @@ Metric                                       Source / meaning
 ``spr_request_depth_max``                    ``request_depth_max``
 ===========================================  ====================================================
 
+``spr_log`` always has the five standard levels, plus any custom level that
+has been logged. Scrapy only counts requests per depth level with
+``DEPTH_STATS_VERBOSE = True``, so ``spr_request_depth`` stays at 0 without it.
+
 Settings
 ========
 
@@ -106,7 +122,8 @@ Default: ``[9410]``
 
 The port to use for the web service: a number (``9410``), or a range
 (``[9410, 9420]``) to take the first free port in it. If set to
-``0``, a dynamically assigned port is used.
+``0``, a dynamically assigned port is used. On the command line,
+``-s PROMETHEUS_PORT=9411`` and ``-s PROMETHEUS_PORT=9410,9420`` both work.
 
 PROMETHEUS_HOST
 ---------------
@@ -136,9 +153,9 @@ Grafana dashboard
 =================
 
 An example Grafana dashboard built from these metrics is available in the
-`grafana/ <grafana/>`_ directory.
+`grafana/ <https://github.com/rangertaha/scrapy-prometheus-exporter/tree/master/grafana>`_ directory.
 
-.. image:: /grafana/grafana.png
+.. image:: https://raw.githubusercontent.com/rangertaha/scrapy-prometheus-exporter/master/grafana/grafana.png
    :height: 100px
    :width: 200 px
    :scale: 50 %
@@ -148,12 +165,15 @@ An example Grafana dashboard built from these metrics is available in the
 Development
 ===========
 
-Run the checks locally::
+The project uses uv_. Install everything and run the checks CI runs::
 
-    $ pip install -e '.[test]'
-    $ pytest
-    $ ruff check . && ruff format --check .
-    $ mypy
+    $ uv sync
+    $ uv run ruff check . && uv run ruff format --check .
+    $ uv run mypy
+    $ uv run pytest --cov
+    $ uv run sphinx-build -W -b html docs docs/_build/html
 
-See `CHANGELOG.md <CHANGELOG.md>`_ for release history. Licensed under the
-`MIT license <LICENSE>`_.
+See `CONTRIBUTING.md <https://github.com/rangertaha/scrapy-prometheus-exporter/blob/master/CONTRIBUTING.md>`_ and `CHANGELOG.md <https://github.com/rangertaha/scrapy-prometheus-exporter/blob/master/CHANGELOG.md>`_.
+Licensed under the `MIT license <https://github.com/rangertaha/scrapy-prometheus-exporter/blob/master/LICENSE>`_.
+
+.. _uv: https://docs.astral.sh/uv/
