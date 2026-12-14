@@ -40,7 +40,7 @@ def test_version_is_exposed():
 
 
 def test_settings_type():
-    # Ensure the settings object is usable (guards the import surface).
+    # scrapy.settings imports and builds
     assert isinstance(Settings(), Settings)
 
 
@@ -376,3 +376,29 @@ def test_engine_stopped_before_it_started():
     service = make_service()
     service.engine_stopped()
     assert service.prometheus is None
+
+
+@pytest.mark.parametrize(
+    ("setting", "port"),
+    [("9500", [9500]), ("9500,9510", [9500, 9510]), ("[9500, 9510]", [9500, 9510])],
+)
+def test_port_setting_from_command_line(setting, port):
+    # scrapy crawl -s PROMETHEUS_PORT=... passes the value as a string
+    assert make_service({"PROMETHEUS_PORT": setting}).port == port
+
+
+def test_update_interval_from_command_line():
+    service = make_service(
+        {
+            "PROMETHEUS_PORT": "0",
+            "PROMETHEUS_HOST": "127.0.0.1",
+            "PROMETHEUS_UPDATE_INTERVAL": "5",
+        }
+    )
+    assert service.interval == 5
+    service.engine_started()
+    try:
+        assert service.tasks[0].interval == 5
+    finally:
+        service.engine_stopped()
+
