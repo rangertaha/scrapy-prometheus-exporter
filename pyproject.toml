@@ -28,12 +28,12 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "prometheus-client>=0.25.0",
-    "Scrapy>=2.17.0",
+    "prometheus-client>=0.26.0",
+    "Scrapy>=2.20.0",
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=9.0", "pytest-cov>=7.0"]
+test = ["pytest>=9.2", "pytest-cov>=7.1"]
 
 [project.urls]
 Homepage = "https://github.com/rangertaha/scrapy-prometheus-exporter"

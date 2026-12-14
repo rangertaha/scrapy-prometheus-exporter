@@ -5,14 +5,21 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-from prometheus_client import Gauge
-from prometheus_client.twisted import MetricsResource
+from prometheus_client import (
+    GC_COLLECTOR,
+    PLATFORM_COLLECTOR,
+    PROCESS_COLLECTOR,
+    CollectorRegistry,
+    Gauge,
+    make_wsgi_app,
+)
 from scrapy import Spider, signals
 from scrapy.exceptions import NotConfigured
 from scrapy.utils.reactor import listen_tcp
 from twisted.internet import task
 from twisted.web import resource
 from twisted.web.server import Site
+from twisted.web.wsgi import WSGIResource
 
 if TYPE_CHECKING:
     from scrapy.crawler import Crawler
@@ -26,6 +33,9 @@ class WebService(Site):
     Runs a Twisted web server (default ``0.0.0.0:9410``) serving the
     Prometheus text exposition format at ``/metrics`` and periodically maps
     Scrapy stats onto Prometheus gauges.
+
+    Each instance keeps its own registry, so several crawlers can run in one
+    process without their gauges clashing.
     """
 
     def __init__(self, crawler: Crawler) -> None:
@@ -36,123 +46,184 @@ class WebService(Site):
         self.stats = crawler.stats
         self.crawler = crawler
         self.name: str | None = crawler.settings.get("BOT_NAME")
-        self.port: list[int] = crawler.settings.get("PROMETHEUS_PORT", [9410])
+        # A port, a [low, high] range, or 0 for any free port.
+        port = crawler.settings.get("PROMETHEUS_PORT", [9410])
+        self.port: list[int] = (
+            [port or 0] if not isinstance(port, list | tuple) else list(port)
+        )
         self.host: str = crawler.settings.get("PROMETHEUS_HOST", "0.0.0.0")
         self.path: str = crawler.settings.get("PROMETHEUS_PATH", "metrics")
         self.interval: int = crawler.settings.get("PROMETHEUS_UPDATE_INTERVAL", 30)
 
+        # The process, platform and GC metrics the default registry would have
+        # served, plus this crawler's gauges.
+        self.registry = CollectorRegistry()
+        for collector in (PROCESS_COLLECTOR, PLATFORM_COLLECTOR, GC_COLLECTOR):
+            self.registry.register(collector)
+
         self.spr_item_scraped = Gauge(
-            "spr_items_scraped", "Spider items scraped", ["spider"]
+            "spr_items_scraped",
+            "Spider items scraped",
+            ["spider"],
+            registry=self.registry,
         )
         self.spr_item_dropped = Gauge(
-            "spr_items_dropped", "Spider items dropped", ["spider"]
+            "spr_items_dropped",
+            "Spider items dropped",
+            ["spider"],
+            registry=self.registry,
         )
         self.spr_response_received = Gauge(
-            "spr_response_received", "Spider responses received", ["spider"]
+            "spr_response_received",
+            "Spider responses received",
+            ["spider"],
+            registry=self.registry,
         )
-        self.spr_opened = Gauge("spr_opened", "Spider opened", ["spider"])
-        self.spr_closed = Gauge("spr_closed", "Spider closed", ["spider", "reason"])
+        self.spr_opened = Gauge(
+            "spr_opened", "Spider opened", ["spider"], registry=self.registry
+        )
+        self.spr_closed = Gauge(
+            "spr_closed", "Spider closed", ["spider", "reason"], registry=self.registry
+        )
 
         self.spr_downloader_request_bytes = Gauge(
             "spr_downloader_request_bytes",
             "Total bytes of requests sent by the downloader",
             ["spider"],
+            registry=self.registry,
         )
         self.spr_downloader_request_total = Gauge(
             "spr_downloader_request_total",
             "Total requests sent by the downloader",
             ["spider"],
+            registry=self.registry,
         )
         self.spr_downloader_request_count = Gauge(
             "spr_downloader_request",
             "Requests sent by the downloader, by HTTP method",
             ["spider", "method"],
+            registry=self.registry,
         )
         self.spr_downloader_response_count = Gauge(
             "spr_downloader_response",
             "Responses received by the downloader",
             ["spider"],
+            registry=self.registry,
         )
         self.spr_downloader_response_bytes = Gauge(
             "spr_downloader_response_bytes",
             "Total bytes of responses received by the downloader",
             ["spider"],
+            registry=self.registry,
         )
         self.spr_downloader_response_status_count = Gauge(
             "spr_downloader_response_status",
             "Responses received by the downloader, by HTTP status code",
             ["spider", "code"],
+            registry=self.registry,
         )
 
         self.spr_log_count = Gauge(
-            "spr_log", "Log messages emitted, by log level", ["spider", "level"]
+            "spr_log",
+            "Log messages emitted, by log level",
+            ["spider", "level"],
+            registry=self.registry,
         )
 
         self.spr_duplicate_filtered = Gauge(
             "spr_duplicate_filtered",
             "Requests filtered as duplicates by the dupefilter",
             ["spider"],
+            registry=self.registry,
         )
 
         self.spr_memdebug_gc_garbage_count = Gauge(
             "spr_memdebug_gc_garbage",
             "Uncollectable objects found by the memory debugger",
             ["spider"],
+            registry=self.registry,
         )
         self.spr_memdebug_live_refs = Gauge(
             "spr_memdebug_live_refs",
             "Live spider references tracked by the memory debugger",
             ["spider"],
+            registry=self.registry,
         )
         self.spr_memusage_max = Gauge(
-            "spr_memusage_max", "Peak process memory usage in bytes", ["spider"]
+            "spr_memusage_max",
+            "Peak process memory usage in bytes",
+            ["spider"],
+            registry=self.registry,
         )
         self.spr_memusage_startup = Gauge(
             "spr_memusage_startup",
             "Process memory usage at startup in bytes",
             ["spider"],
+            registry=self.registry,
         )
 
         self.spr_scheduler_dequeued = Gauge(
-            "spr_scheduler_dequeued", "Requests dequeued from the scheduler", ["spider"]
+            "spr_scheduler_dequeued",
+            "Requests dequeued from the scheduler",
+            ["spider"],
+            registry=self.registry,
         )
         self.spr_scheduler_enqueued = Gauge(
-            "spr_scheduler_enqueued", "Requests enqueued to the scheduler", ["spider"]
+            "spr_scheduler_enqueued",
+            "Requests enqueued to the scheduler",
+            ["spider"],
+            registry=self.registry,
         )
         self.spr_scheduler_enqueued_memory = Gauge(
             "spr_scheduler_enqueued_memory",
             "Requests enqueued to the scheduler's in-memory queue",
             ["spider"],
+            registry=self.registry,
         )
         self.spr_scheduler_dequeued_memory = Gauge(
             "spr_scheduler_dequeued_memory",
             "Requests dequeued from the scheduler's in-memory queue",
             ["spider"],
+            registry=self.registry,
         )
 
         self.spr_offsite_domains_count = Gauge(
             "spr_offsite_domains",
             "Distinct domains filtered by the offsite middleware",
             ["spider"],
+            registry=self.registry,
         )
         self.spr_offsite_filtered_count = Gauge(
             "spr_offsite_filtered",
             "Requests filtered by the offsite middleware",
             ["spider"],
+            registry=self.registry,
         )
 
         self.spr_request_depth = Gauge(
-            "spr_request_depth", "Requests scheduled per depth level", ["spider"]
+            "spr_request_depth",
+            "Requests scheduled per depth level",
+            ["spider", "depth"],
+            registry=self.registry,
         )
         self.spr_request_depth_max = Gauge(
-            "spr_request_depth_max", "Maximum request depth reached", ["spider"]
+            "spr_request_depth_max",
+            "Maximum request depth reached",
+            ["spider"],
+            registry=self.registry,
         )
 
         root = resource.Resource()
         self.prometheus: Any = None
+        # Imported here, not at the top: importing the reactor installs one,
+        # and by now Scrapy has installed the reactor it is configured for.
+        from twisted.internet import reactor
+
+        app = make_wsgi_app(self.registry)
+        metrics = WSGIResource(reactor, reactor.getThreadPool(), app)
         # WSGIResource implements IResource via zope.interface, which mypy
         # cannot see without a plugin.
-        root.putChild(self.path.encode("utf-8"), MetricsResource())  # type: ignore[arg-type]
+        root.putChild(self.path.encode("utf-8"), metrics)  # type: ignore[arg-type]
         super().__init__(root)
 
         crawler.signals.connect(self.engine_started, signals.engine_started)
@@ -184,7 +255,9 @@ class WebService(Site):
                 tsk.stop()
 
         # Stop metrics exporting
-        self.prometheus.stopListening()
+        if self.prometheus is not None:
+            self.prometheus.stopListening()
+            self.prometheus = None
 
     def spider_opened(self, spider: Spider) -> None:
         self.spr_opened.labels(spider=self.name).inc()
@@ -234,10 +307,9 @@ class WebService(Site):
     def request_depth(self) -> None:
         depth = self.stats.get_value("request_depth_max", 0)
         self.spr_request_depth_max.labels(spider=self.name).set(depth)
-        for i in range(depth):
-            stat = f"request_depth_count/{i}"
-            depthv = self.stats.get_value(stat, 0)
-            self.spr_request_depth.labels(spider=self.name).set(depthv)
+        for i in range(depth + 1):
+            count = self.stats.get_value(f"request_depth_count/{i}", 0)
+            self.spr_request_depth.labels(spider=self.name, depth=str(i)).set(count)
 
     def duplicate_filter_stats(self) -> None:
         dup = self.stats.get_value("dupefilter/filtered", 0)
@@ -284,13 +356,10 @@ class WebService(Site):
         self.spr_offsite_filtered_count.labels(spider=self.name).set(of_count)
 
     def request_stats(self) -> None:
-        for method in ["GET", "PUT", "DELETE", "POST"]:
-            stat = f"downloader/request_method_count/{method}"
-            count = self.stats.get_value(stat, 0)
-            if count > 0:
-                self.spr_downloader_request_count.labels(
-                    spider=self.name, method=method
-                ).set(count)
+        for method, count in self._stats_under("downloader/request_method_count/"):
+            self.spr_downloader_request_count.labels(
+                spider=self.name, method=method
+            ).set(count)
 
         total_count = self.stats.get_value("downloader/request_count", 0)
         self.spr_downloader_request_total.labels(spider=self.name).set(total_count)
@@ -302,15 +371,21 @@ class WebService(Site):
         response_count = self.stats.get_value("downloader/response_count", 0)
         self.spr_downloader_response_count.labels(spider=self.name).set(response_count)
 
-        for code in ["200", "404", "500"]:
-            stat = f"downloader/response_status_count/{code}"
-            status = self.stats.get_value(stat, 0)
+        for code, count in self._stats_under("downloader/response_status_count/"):
             self.spr_downloader_response_status_count.labels(
                 spider=self.name, code=code
-            ).set(status)
+            ).set(count)
 
         response_bytes = self.stats.get_value("downloader/response_bytes", 0)
         self.spr_downloader_response_bytes.labels(spider=self.name).set(response_bytes)
+
+    def _stats_under(self, prefix: str) -> list[tuple[str, Any]]:
+        """The (suffix, value) of every stat whose key starts with ``prefix``."""
+        return [
+            (key.removeprefix(prefix), value)
+            for key, value in self.stats.get_stats().items()
+            if key.startswith(prefix)
+        ]
 
     def logging_stats(self) -> None:
         for level in ["DEBUG", "ERROR", "INFO", "CRITICAL", "WARNING"]:

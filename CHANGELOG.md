@@ -11,6 +11,27 @@ then were not tagged, so early entries are approximate.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-13
+
+### Fixed
+
+- Two crawlers in one process (`CrawlerProcess` running several spiders) no
+  longer fail with a duplicated timeseries error: each `WebService` keeps its
+  own registry. The process, platform and GC metrics are still served.
+- `spr_request_depth` has a `depth` label, one series per level; before,
+  every level wrote the same series and the deepest level was skipped.
+- `spr_downloader_request` and `spr_downloader_response_status` export every
+  method and status code Scrapy counts, not just GET/PUT/DELETE/POST and
+  200/404/500.
+- Importing the extension no longer installs Twisted's default reactor, which
+  could leave Scrapy on the wrong one (Scrapy defaults to asyncio).
+- `PROMETHEUS_PORT` takes a plain number as well as a list.
+- Stopping the engine before the exporter started no longer raises.
+
+### Changed
+
+- Requires Scrapy 2.20 and prometheus-client 0.26 or newer.
+
 
 ## [1.1.0] - 2026-12-13
 ### Added
@@ -83,7 +104,8 @@ then were not tagged, so early entries are approximate.
   `PROMETHEUS_PATH`, `PROMETHEUS_UPDATE_INTERVAL`.
 - Grafana dashboard example under `grafana/`.
 
-[Unreleased]: https://github.com/rangertaha/scrapy-prometheus-exporter/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/rangertaha/scrapy-prometheus-exporter/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/rangertaha/scrapy-prometheus-exporter/releases/tag/v1.2.0
 [1.1.0]: https://github.com/rangertaha/scrapy-prometheus-exporter/releases/tag/v1.1.0
 [1.0.2]: https://pypi.org/project/scrapy-prometheus-exporter/1.0.2/
 [1.0.1]: https://pypi.org/project/scrapy-prometheus-exporter/1.0.1/

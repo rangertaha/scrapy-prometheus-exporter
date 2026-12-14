@@ -82,7 +82,7 @@ Metric                                       Source / meaning
 ``spr_scheduler_dequeued_memory``            ``scheduler/dequeued/memory``
 ``spr_offsite_domains``                      ``offsite/domains``
 ``spr_offsite_filtered``                     ``offsite/filtered``
-``spr_request_depth``                        ``request_depth_count/*``
+``spr_request_depth``                        ``request_depth_count/*``; ``depth`` label
 ``spr_request_depth_max``                    ``request_depth_max``
 ===========================================  ====================================================
 
@@ -104,8 +104,9 @@ PROMETHEUS_PORT
 
 Default: ``[9410]``
 
-The port to use for the web service. If set to ``None`` or ``0``, a
-dynamically assigned port is used.
+The port to use for the web service: a number (``9410``), or a range
+(``[9410, 9420]``) to take the first free port in it. If set to
+``0``, a dynamically assigned port is used.
 
 PROMETHEUS_HOST
 ---------------
