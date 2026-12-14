@@ -46,14 +46,20 @@ class WebService(Site):
         self.stats = crawler.stats
         self.crawler = crawler
         self.name: str | None = crawler.settings.get("BOT_NAME")
-        # A port, a [low, high] range, or 0 for any free port.
+        # A port, a [low, high] range, or 0 for any free port. Values given
+        # with -s or from the environment arrive as strings ("9410,9420").
         port = crawler.settings.get("PROMETHEUS_PORT", [9410])
-        self.port: list[int] = (
-            [port or 0] if not isinstance(port, list | tuple) else list(port)
-        )
+        if port is None or isinstance(port, int):
+            self.port: list[int] = [port or 0]
+        else:
+            self.port = [
+                int(p) for p in crawler.settings.getlist("PROMETHEUS_PORT", port)
+            ]
         self.host: str = crawler.settings.get("PROMETHEUS_HOST", "0.0.0.0")
         self.path: str = crawler.settings.get("PROMETHEUS_PATH", "metrics")
-        self.interval: int = crawler.settings.get("PROMETHEUS_UPDATE_INTERVAL", 30)
+        self.interval: float = crawler.settings.getfloat(
+            "PROMETHEUS_UPDATE_INTERVAL", 30
+        )
 
         # The process, platform and GC metrics the default registry would have
         # served, plus this crawler's gauges.
@@ -275,7 +281,7 @@ class WebService(Site):
         self.spr_item_dropped.labels(spider=self.name).inc()
 
     def update(self) -> None:
-        logging.debug(self.stats.get_stats())
+        logger.debug(self.stats.get_stats())
 
         # Downloader Request Stats
         self.request_stats()
