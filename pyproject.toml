@@ -34,15 +34,29 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=9.2", "pytest-cov>=7.1"]
+docs = ["sphinx>=9.1", "furo>=2025.12.19", "myst-parser>=5.2"]
+
+[dependency-groups]
+dev = [
+    "scrapy-prometheus-exporter[test,docs]",
+    "mypy>=2.4",
+    "pip-audit>=2.10",
+    "ruff>=0.17",
+]
 
 [project.urls]
 Homepage = "https://github.com/rangertaha/scrapy-prometheus-exporter"
+Documentation = "https://rangertaha.github.io/scrapy-prometheus-exporter/"
 Repository = "https://github.com/rangertaha/scrapy-prometheus-exporter"
 Issues = "https://github.com/rangertaha/scrapy-prometheus-exporter/issues"
 Changelog = "https://github.com/rangertaha/scrapy-prometheus-exporter/blob/master/CHANGELOG.md"
 
 [tool.hatch.version]
 path = "src/scrapy_prometheus_exporter/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/docs", "/CHANGELOG.md", "/README.rst", "/LICENSE"]
+exclude = ["/docs/_build"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/scrapy_prometheus_exporter"]
@@ -77,9 +91,11 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+filterwarnings = ["error::DeprecationWarning"]
 
 [tool.coverage.run]
 source = ["scrapy_prometheus_exporter"]
 
 [tool.coverage.report]
 show_missing = true
+fail_under = 80
