@@ -1,0 +1,21 @@
+name: Bug report
+description: Something doesn't work as documented
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: How to reproduce
+      description: The smallest steps, config or code that shows it.
+      render: shell
+  - type: input
+    attributes:
+      label: Version
+      description: The release you're on, and your OS and language version.
+    validations:
+      required: true
