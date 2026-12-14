@@ -11,6 +11,30 @@ then were not tagged, so early entries are approximate.
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-13
+
+### Fixed
+
+- `PROMETHEUS_PORT` and `PROMETHEUS_UPDATE_INTERVAL` given with `-s` or from
+  the environment (as strings) crashed the extension when the engine started.
+  `"9410"`, `"9410,9420"` and `"[9410, 9420]"` now work for the port.
+- `spr_log` exports custom log levels from `log_count/*`, not just the five
+  standard ones.
+- The stats debug dump goes to the extension's logger instead of the root
+  logger.
+
+### Added
+
+- Documentation site (Sphinx with Furo) on GitHub Pages, also buildable on
+  Read the Docs.
+- CodeQL, Dependabot, pip-audit and a docs build in CI, with an 80% coverage
+  gate. `SECURITY.md`, `CONTRIBUTING.md` and issue templates.
+
+### Changed
+
+- Development uses uv with a committed `uv.lock`; `requirements.txt` was
+  removed. The sdist only ships the source, tests and docs.
+
 ## [1.2.0] - 2026-12-13
 
 ### Fixed
@@ -104,7 +128,8 @@ then were not tagged, so early entries are approximate.
   `PROMETHEUS_PATH`, `PROMETHEUS_UPDATE_INTERVAL`.
 - Grafana dashboard example under `grafana/`.
 
-[Unreleased]: https://github.com/rangertaha/scrapy-prometheus-exporter/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/rangertaha/scrapy-prometheus-exporter/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/rangertaha/scrapy-prometheus-exporter/releases/tag/v1.2.1
 [1.2.0]: https://github.com/rangertaha/scrapy-prometheus-exporter/releases/tag/v1.2.0
 [1.1.0]: https://github.com/rangertaha/scrapy-prometheus-exporter/releases/tag/v1.1.0
 [1.0.2]: https://pypi.org/project/scrapy-prometheus-exporter/1.0.2/
