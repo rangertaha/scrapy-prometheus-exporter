@@ -11,6 +11,8 @@ then were not tagged, so early entries are approximate.
 
 ## [Unreleased]
 
+
+## [1.1.0] - 2026-12-13
 ### Added
 
 - Test suite under `tests/` covering metric registration, signal handlers,
@@ -81,7 +83,8 @@ then were not tagged, so early entries are approximate.
   `PROMETHEUS_PATH`, `PROMETHEUS_UPDATE_INTERVAL`.
 - Grafana dashboard example under `grafana/`.
 
-[Unreleased]: https://github.com/rangertaha/scrapy-prometheus-exporter/compare/master...HEAD
+[Unreleased]: https://github.com/rangertaha/scrapy-prometheus-exporter/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/rangertaha/scrapy-prometheus-exporter/releases/tag/v1.1.0
 [1.0.2]: https://pypi.org/project/scrapy-prometheus-exporter/1.0.2/
 [1.0.1]: https://pypi.org/project/scrapy-prometheus-exporter/1.0.1/
 [1.0.0]: https://pypi.org/project/scrapy-prometheus-exporter/1.0.0/
