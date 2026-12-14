@@ -402,3 +402,18 @@ def test_update_interval_from_command_line():
     finally:
         service.engine_stopped()
 
+
+def test_log_levels():
+    service = make_service()
+    service.stats.set_value("log_count/WARNING", 2)
+    service.stats.set_value("log_count/TRACE", 4)
+    service.update()
+    assert sample(service, "spr_log", {"spider": BOT, "level": "WARNING"}) == 2
+    assert sample(service, "spr_log", {"spider": BOT, "level": "TRACE"}) == 4
+    # levels that were never logged still have a series
+    assert (
+        service.registry.get_sample_value(
+            "spr_log", {"spider": BOT, "level": "CRITICAL"}
+        )
+        == 0
+    )

@@ -394,6 +394,11 @@ class WebService(Site):
         ]
 
     def logging_stats(self) -> None:
-        for level in ["DEBUG", "ERROR", "INFO", "CRITICAL", "WARNING"]:
-            count = self.stats.get_value(f"log_count/{level}", 0)
+        # The standard levels are always exported so alerts on them have a
+        # series to read; custom levels show up once they have been logged.
+        counts: dict[str, Any] = dict.fromkeys(
+            ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"], 0
+        )
+        counts.update(self._stats_under("log_count/"))
+        for level, count in counts.items():
             self.spr_log_count.labels(spider=self.name, level=level).set(count)
